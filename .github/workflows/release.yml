@@ -1,0 +1,66 @@
+name: Create Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+      
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v3
+      with:
+        dotnet-version: '10.0.x'
+        
+    - name: Get version from tag
+      id: get_version
+      run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+      shell: bash
+      
+    - name: Restore dependencies
+      run: dotnet restore
+      
+    - name: Build
+      run: dotnet build --configuration Release --no-restore
+      
+    - name: Publish
+      run: dotnet publish --configuration Release --output ./release
+      
+    - name: Create ZIP
+      run: |
+        cd release
+        tar -czf ../Personal-Finance-Tracker-v${{ steps.get_version.outputs.VERSION }}.zip *
+      shell: bash
+      
+    - name: Create Release
+      uses: softprops/action-gh-release@v1
+      with:
+        files: Personal-Finance-Tracker-v${{ steps.get_version.outputs.VERSION }}.zip
+        body: |
+          ## Personal Finance Tracker ${{ steps.get_version.outputs.VERSION }}
+          
+          ### Installation
+          1. Download the ZIP file
+          2. Extract to your desired location
+          3. Run Personal-Finance-Tracker.exe
+          
+          ### Requirements
+          - Windows 10 or later
+          - .NET 10 Runtime
+          - SQL Server LocalDB
+          
+          ### What's New
+          See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for details.
+          
+          ### Support
+          Report issues at https://github.com/${{ github.repository }}/issues
+        draft: false
+        prerelease: false
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
